@@ -17,18 +17,13 @@
 # limitations under the License.
 services:
   backend:
-    # local-only: images are built locally (make build-backend-image), never pulled
+    # local-only: image is built locally (make build-backend-image), never pulled
     image: cbomkit:${CBOMKIT_VERSION:-local}
     pull_policy: never
-    depends_on:
-      - db
     environment:
-      CBOMKIT_DB_TYPE: postgresql
-      CBOMKIT_DB_JDBC_URL: jdbc:postgresql://db:5432/postgres
       CBOMKIT_PORT: 8081
-      CBOMKIT_DB_USERNAME: ${DB_USERNAME:?DB_USERNAME is required}
-      CBOMKIT_DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
-      CBOMKIT_FRONTEND_URL_CORS: "http://localhost:8001"
+      # clones are temporary, scans/ and cboms/ (YAML files) are kept in the volume
+      CBOMKIT_DATA_DIR: /home/user/.cbomkit/data
       CBOMKIT_OPA_API_BASE: "http://opa:8181"
       CBOMKIT_ALLOWED_GIT_HOSTS: ${CBOMKIT_ALLOWED_GIT_HOSTS:-localhost,127.0.0.1}
     ports:
@@ -42,50 +37,6 @@ services:
           memory: 8g
         limits:
           memory: 16g
-    profiles:
-      - prod
-      - ext-compliance
-      - dev-frontend
-  frontend:
-    image: cbomkit-frontend:${CBOMKIT_VERSION:-local}
-    pull_policy: never
-    environment:
-      VUE_APP_HTTP_API_BASE: "http://localhost:8081"
-      VUE_APP_WS_API_BASE: "ws://localhost:8081"
-      VUE_APP_TITLE: "CBOMkit"
-      VUE_APP_VIEWER_ONLY: ${CBOMKIT_VIEWER:-false}
-    ports:
-      - "127.0.0.1:8001:8000"
-    restart: always
-    profiles:
-      - prod
-      - ext-compliance
-      - dev-backend
-      - viewer
-  db:
-    image: postgres:17
-    pull_policy: never
-    user: postgres
-    environment:
-      POSTGRES_DB: postgres
-      POSTGRES_USER: ${DB_USERNAME:?DB_USERNAME is required}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
-    ports:
-      - "127.0.0.1:5432:5432"
-    healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U ${DB_USERNAME:?DB_USERNAME is required} -d postgres" ]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    volumes:
-      - "pg-volume:/var/lib/postgresql/data/"
-    restart: always
-    profiles:
-      - prod
-      - ext-compliance
-      - dev
-      - dev-backend
-      - dev-frontend
   opa:
     image: docker.io/openpolicyagent/opa:1.23.0
     pull_policy: never
@@ -102,4 +53,3 @@ services:
       - ext-compliance
 volumes:
   cbomkit-volume:
-  pg-volume:

@@ -1,6 +1,6 @@
 /*
  * CBOMkit
- * Copyright (C) 2026 PQCA
+ * Copyright (C) 2024 PQCA
  *
  * Licensed to the Apache Software Foundation (ASF) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -17,104 +17,35 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 package com.ibm.infrastructure.database;
 
-import app.bootstrap.core.cqrs.IUnitOfWork;
-import com.ibm.infrastructure.database.data.CBOMReadModel;
 import com.ibm.usecases.database.CBOMView;
 import jakarta.annotation.Nonnull;
 import jakarta.inject.Singleton;
-import jakarta.persistence.EntityManager;
 import java.util.UUID;
-import java.util.concurrent.Callable;
 
 @Singleton
 public final class CBOMProjectionStore implements ICBOMProjectionStore {
-    @Nonnull private final IUnitOfWork unitOfWork;
+    @Nonnull private final CBOMFiles files;
 
-    public CBOMProjectionStore(@Nonnull IUnitOfWork unitOfWork) {
-        this.unitOfWork = unitOfWork;
+    public CBOMProjectionStore(@Nonnull CBOMFiles files) {
+        this.files = files;
     }
 
     @Override
     public void upsert(@Nonnull CBOMView projection) {
-        write(
-                () -> {
-                    // Serialize replacements and deletions for the same project even before its
-                    // first CBOM exists.
-                    final EntityManager entityManager = CBOMReadModel.getEntityManager();
-                    lockProject(entityManager, projection.projectIdentifier());
-
-                    // Remove older rows and persist the replacement in the same transaction.
-                    entityManager
-                            .createQuery(
-                                    "DELETE FROM CBOMReadModel cbom"
-                                            + " WHERE cbom.projectIdentifier = :projectIdentifier AND cbom.id <> :id")
-                            .setParameter("projectIdentifier", projection.projectIdentifier())
-                            .setParameter("id", projection.id())
-                            .executeUpdate();
-                    final CBOMReadModel row =
-                            new CBOMReadModel(
-                                    projection.id(),
-                                    projection.projectIdentifier(),
-                                    projection.repository(),
-                                    projection.revision(),
-                                    projection.packageFolder(),
-                                    projection.commit(),
-                                    projection.createdAt(),
-                                    projection.bom());
-                    if (entityManager.find(CBOMReadModel.class, projection.id()) == null) {
-                        entityManager.persist(row);
-                    } else {
-                        entityManager.merge(row);
-                    }
-                    return null;
-                });
+        // One file per project identifier: the write replaces any older CBOM atomically.
+        files.put(projection);
     }
 
     @Override
     public void delete(@Nonnull UUID id) {
-        write(
-                () ->
-                        CBOMReadModel.getEntityManager()
-                                .createQuery("DELETE FROM CBOMReadModel cbom WHERE cbom.id = :id")
-                                .setParameter("id", id)
-                                .executeUpdate());
+        files.remove(id);
     }
 
     @Override
     public boolean deleteByProjectIdentifier(@Nonnull String projectIdentifier) {
-        return write(
-                () -> {
-                    // Wait for any in-flight replacement of this project before deleting.
-                    final EntityManager entityManager = CBOMReadModel.getEntityManager();
-                    lockProject(entityManager, projectIdentifier);
-                    return entityManager
-                                    .createQuery(
-                                            "DELETE FROM CBOMReadModel cbom"
-                                                    + " WHERE cbom.projectIdentifier = :projectIdentifier")
-                                    .setParameter("projectIdentifier", projectIdentifier)
-                                    .executeUpdate()
-                            > 0;
-                });
-    }
-
-    private static void lockProject(
-            @Nonnull EntityManager entityManager, @Nonnull String projectIdentifier) {
-        entityManager
-                .createNativeQuery(
-                        "SELECT 1 FROM pg_advisory_xact_lock(hashtext(:projectIdentifier))")
-                .setParameter("projectIdentifier", projectIdentifier)
-                .getSingleResult();
-    }
-
-    private <R> R write(@Nonnull Callable<R> work) {
-        try {
-            return unitOfWork.execute(work);
-        } catch (RuntimeException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new IllegalStateException("Could not write CBOM data", e);
-        }
+        return files.remove(projectIdentifier);
     }
 }

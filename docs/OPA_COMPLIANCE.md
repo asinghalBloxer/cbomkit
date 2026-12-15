@@ -1,17 +1,17 @@
 # Compliance with Open Policy Agent
 
-CBOMkit can send a CycloneDX Cryptography Bill of Materials (CBOM) to Open Policy Agent (OPA) for evaluation. OPA runs the selected Rego policy and returns findings for individual cryptographic assets. CBOMkit turns those findings into the compliance report used by the API and web app.
+CBOMkit can send a CycloneDX Cryptography Bill of Materials (CBOM) to Open Policy Agent (OPA) for evaluation. OPA runs the selected Rego policy and returns findings for individual cryptographic assets. CBOMkit turns those findings into the compliance report returned by the API.
 
 ## Start CBOMkit with OPA
 
-From the repository root, copy the development environment template and set `DB_USERNAME` and `DB_PASSWORD` in `.env.development`. Use the existing file if you’ve already configured it.
+From the repository root, build the backend image once and start the Compose profile.
 
 ```sh
-cp .env.development.example .env.development
+make build-backend-image
 make ext-compliance
 ```
 
-The Compose profile starts CBOMkit, PostgreSQL, and OPA. It loads the policies from `opa/` and configures the backend to reach OPA at `http://opa:8181`. From your host, the OPA endpoint is available at `http://localhost:8181`.
+The Compose profile starts CBOMkit and OPA. It loads the policies from `opa/` and configures the backend to reach OPA at `http://opa:8181`. From your host, the OPA endpoint is available at `http://localhost:8181`. The OPA image must already exist locally (`pull_policy: never`).
 
 To use a separately managed OPA instance, set `CBOMKIT_OPA_API_BASE` in the backend process or set `cbomkit.ext-policies.opa-api-base` in its configuration. Use the base URL reachable from the backend, such as `http://localhost:8181` when both run directly on the same host. To use the sample policy with a running OPA instance, upload it from the repository root.
 
@@ -23,7 +23,7 @@ CBOMkit checks OPA’s `/health` endpoint when it initializes compliance. If the
 
 ## How CBOMkit evaluates a policy
 
-1. The web app requests `quantum_safe` by default. To change it, set `VUE_APP_POLICY_NAME` when building the frontend. API clients pass the name in the `policyIdentifier` query parameter to `GET /api/v1/compliance/check` for a stored CBOM or `POST /api/v1/compliance/check` for a supplied CBOM.
+1. API clients pass the policy name (for example `quantum_safe`) in the `policyIdentifier` query parameter to `GET /api/v1/compliance/check` for a stored CBOM or `POST /api/v1/compliance/check` for a supplied CBOM.
 2. The backend wraps the full CBOM as `{"input": <CBOM>}` and posts it to OPA at `/v1/data/policies/<policy_name>`. In Rego, the CBOM is available as `input`, so rules can inspect `input.components` and other CBOM fields.
 3. OPA returns the rule results under `result.findings`. CBOMkit associates findings with assets by `bom-ref`. A rule can emit findings for several assets, and several rules can produce findings for the same asset.
 
