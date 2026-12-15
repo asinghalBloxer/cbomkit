@@ -255,7 +255,7 @@ public final class ScanProcessManager extends ProcessManager<ScanId, Scan> {
                 if (packagePath.isPresent()) {
                     scan.setPackageFolder(packagePath.get());
                     this.repository.save(scan);
-                    // send data to frontend
+                    // report the package folder
                     this.progressDispatcher.send(
                             new ProgressMessage(
                                     ProgressMessageType.FOLDER, packagePath.get().toString()));

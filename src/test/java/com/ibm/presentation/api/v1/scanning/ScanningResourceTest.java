@@ -22,7 +22,6 @@ package com.ibm.presentation.api.v1.scanning;
 import static io.restassured.RestAssured.given;
 
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.transaction.Transactional;
 import jakarta.ws.rs.core.Response;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -30,7 +29,6 @@ import org.junit.jupiter.api.Test;
 @QuarkusTest
 public class ScanningResourceTest {
 
-    @Transactional
     @Test
     @DisplayName("Test that scan can be started")
     void testScanCanBeStarted() throws InterruptedException {

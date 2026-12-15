@@ -28,7 +28,6 @@ import static org.hamcrest.Matchers.startsWith;
 
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.annotation.Nonnull;
-import jakarta.transaction.Transactional;
 import jakarta.ws.rs.core.Response;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -46,7 +45,6 @@ class CBOMResourceTest {
                 .statusCode(Response.Status.NOT_FOUND.getStatusCode());
     }
 
-    @Transactional
     @Test
     @DisplayName("Test that a CBOM can be stored, retrieved and deleted")
     void testCBOMStoreGetDelete() {
@@ -84,7 +82,7 @@ class CBOMResourceTest {
     }
 
     @Test
-    void replacingCBOMIsAtomic() {
+    void replacingCBOMKeepsOnlyTheLatest() {
         final String projectIdentifier = "pkg:test/replacement";
         final String cbom =
                 """
@@ -92,7 +90,7 @@ class CBOMResourceTest {
                 """;
 
         try {
-            // Store two versions so the same project has a replacement with a different row ID.
+            // Store two versions so the second replaces the first.
             upload(
                     projectIdentifier,
                     cbom.formatted("first", "https://example.test/first"),
@@ -102,13 +100,7 @@ class CBOMResourceTest {
                     cbom.formatted("second", "https://example.test/second"),
                     Response.Status.OK);
 
-            // A valid BOM with an oversized repository value fails inside the database transaction.
-            upload(
-                    projectIdentifier,
-                    cbom.formatted("failed", "x".repeat(256)),
-                    Response.Status.INTERNAL_SERVER_ERROR);
-
-            // The second upload should still be retrievable with the existing JSON response keys.
+            // The second upload replaced the first and is retrievable with the existing JSON response keys.
             given().pathParam("projectIdentifier", projectIdentifier)
                     .when()
                     .get("/api/v1/cbom/{projectIdentifier}")

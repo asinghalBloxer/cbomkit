@@ -45,28 +45,9 @@ mvn checkstyle::check
 make build-backend 
 # creates a docker image for the Api server
 make build-backend-image
-# creates a docker image for the frontend/viewer
-make build-frontend-image
 ```
 
 ## Development
-
-### Setup the development environment
-
-Depending on where you want to change things, you can spin up different development environments.
-```shell
-# creates a dev environment, including
-#  - postgres database
-make dev 
-# creates a dev environment, including
-#  - postgres database
-#  - frontend
-make dev-backend 
-# creates a dev environment, including
-#  - postgres database
-#  - api server (backend)
-make dev-frontend 
-```
 
 #### Start the Api server
 
@@ -78,32 +59,3 @@ quarkus dev
 ```
 
 > Download and install the quarkus-cli from [here](https://quarkus.io/guides/cli-tooling).
-
-#### Start the frontend
-
-```shell
-# change to the frontend directory 
-cd frontend/
-# use vue cli to start the frontend in dev mode
-vue-cli-service serve --port 8001
-```
-
-### PURLs
-
-When the service is deployed, it first attempts to parse the `purls.json`
-file from the resource directory as part of the initialization procedure.
-This process extracts repository related purls for a particular software
-package referenced in the file and stores it as an identifier in a database
-table along with other related purls.
-
-The folks at ScanOSS maintain a repository called [scanoss/purl2cpe](https://github.com/scanoss/purl2cpe).
-This repository is the basis for the `purls.json` file,
-as it already contains a large number of purls and their associated software packages.
-
-When the `purls-generation/main.py` Python script is executed,
-it traverses the resource folder containing a clone of the ScanOSS repository
-from a given point in time and generates the `purls.json` file.
-
-When a new file should be generated the variable `version` should be increased in
-the `purls-generation/main.py` script. Only when the version changed, the CBOM Generator
-will reread the purl.json file from the resource directory.
